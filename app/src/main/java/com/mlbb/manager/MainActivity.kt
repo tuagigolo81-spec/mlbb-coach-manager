@@ -4,783 +4,734 @@ package com.mlbb.manager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlin.random.Random
+
+data class Player(
+    val name: String,
+    val role: String,
+    val ovr: Int
+)
+
+data class Club(
+    val name: String,
+    val players: List<String>
+)
+
+data class MatchEvent(
+    val minute: Int,
+    val description: String
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(10, 15, 30)
+        window.navigationBarColor = android.graphics.Color.rgb(10, 15, 30)
         setContent {
-            ManagerGame()
+            MaterialTheme {
+                ManagerApp()
+            }
         }
     }
 }
 
-data class Player(
-    val role: String,
-    val name: String,
-    val ovr: Int
-)
-
-data class Standing(
-    val name: String,
-    val played: Int = 0,
-    val wins: Int = 0,
-    val losses: Int = 0,
-    val points: Int = 0
-)
-
 @Composable
-fun ManagerGame() {
-    val context = LocalContext.current
-    val prefs = remember {
-        context.getSharedPreferences("career_v2", 0)
-    }
+fun ManagerApp() {
+    val dark = Color(0xFF0A0F1E)
+    val panel = Color(0xFF172238)
+    val blue = Color(0xFF28A9FF)
+    val goldColor = Color(0xFFFFC857)
 
-    var teamName by remember {
+    var page by remember { mutableStateOf("HOME") }
+    var teamName by remember { mutableStateOf("YOUR TEAM") }
+
+    var players by remember {
         mutableStateOf(
-            prefs.getString("team", "My Esports Team")
-                ?: "My Esports Team"
+            listOf(
+                Player("Ryu", "EXP", 85),
+                Player("Kaizen", "JUNGLE", 88),
+                Player("Nox", "MID", 86),
+                Player("Arven", "GOLD", 87),
+                Player("Zeon", "ROAM", 84)
+            )
         )
     }
 
-    val players = remember {
-        mutableStateListOf(
-            Player("EXP", prefs.getString("p0", "Ryu") ?: "Ryu", prefs.getInt("o0", 85)),
-            Player("Jungler", prefs.getString("p1", "Kaizen") ?: "Kaizen", prefs.getInt("o1", 88)),
-            Player("Mid", prefs.getString("p2", "Nox") ?: "Nox", prefs.getInt("o2", 86)),
-            Player("Gold", prefs.getString("p3", "Arven") ?: "Arven", prefs.getInt("o3", 87)),
-            Player("Roamer", prefs.getString("p4", "Zeon") ?: "Zeon", prefs.getInt("o4", 84))
+    val clubs = remember {
+        listOf(
+            Club("RRQ Hoshi", listOf("Roster data belum diverifikasi")),
+            Club("ONIC", listOf("Roster data belum diverifikasi")),
+            Club("EVOS", listOf("Roster data belum diverifikasi")),
+            Club("Alter Ego", listOf("Roster data belum diverifikasi")),
+            Club("Bigetron", listOf("Roster data belum diverifikasi")),
+            Club("Geek Fam", listOf("Roster data belum diverifikasi")),
+            Club("Dewa United", listOf("Roster data belum diverifikasi")),
+            Club("Rebellion Esports", listOf("Roster data belum diverifikasi")),
+            Club("Team Liquid ID", listOf("Roster data belum diverifikasi"))
         )
     }
 
-    val professionalTeams = listOf(
-        "RRQ Hoshi",
-        "ONIC",
-        "EVOS",
-        "Alter Ego",
-        "Bigetron",
-        "Geek Fam",
-        "Dewa United",
-        "Rebellion Esports",
-        "Team Liquid ID"
+    var opponent by remember { mutableStateOf("ONIC") }
+    var matchRunning by remember { mutableStateOf(false) }
+    var matchPaused by remember { mutableStateOf(false) }
+    var matchFinished by remember { mutableStateOf(false) }
+    var tick by remember { mutableIntStateOf(0) }
+    var speed by remember { mutableIntStateOf(1) }
+
+    var blueKills by remember { mutableIntStateOf(0) }
+    var redKills by remember { mutableIntStateOf(0) }
+    var blueGold by remember { mutableIntStateOf(1500) }
+    var redGold by remember { mutableIntStateOf(1500) }
+    var blueTurrets by remember { mutableIntStateOf(0) }
+    var redTurrets by remember { mutableIntStateOf(0) }
+    var blueLord by remember { mutableIntStateOf(0) }
+    var redLord by remember { mutableIntStateOf(0) }
+
+    var events by remember { mutableStateOf(listOf<MatchEvent>()) }
+
+    val heroes = listOf(
+        "Tigreal", "Fanny", "Nolan", "Joy", "Arlott",
+        "Claude", "Beatrix", "Valentina", "Mathilda", "Terizla"
     )
 
-    val standings = remember {
-        mutableStateListOf<Standing>().apply {
-            add(Standing(teamName))
-            professionalTeams.forEach {
-                add(Standing(it))
+    fun resetMatch() {
+        tick = 0
+        blueKills = 0
+        redKills = 0
+        blueGold = 1500
+        redGold = 1500
+        blueTurrets = 0
+        redTurrets = 0
+        blueLord = 0
+        redLord = 0
+        events = emptyList()
+        matchFinished = false
+        matchPaused = false
+        matchRunning = true
+    }
+
+    LaunchedEffect(matchRunning, matchPaused, speed) {
+        while (matchRunning && !matchPaused && tick < 18) {
+            delay((1800L / speed).coerceAtLeast(450L))
+            tick++
+
+            val minute = tick * 2
+            val blueGain = Random.nextInt(250, 650)
+            val redGain = Random.nextInt(250, 650)
+            blueGold += blueGain
+            redGold += redGain
+
+            if (Random.nextInt(100) < 58) {
+                if (Random.nextBoolean()) {
+                    blueKills++
+                    events = events + MatchEvent(minute, "$teamName mendapatkan kill!")
+                } else {
+                    redKills++
+                    events = events + MatchEvent(minute, "$opponent mendapatkan kill!")
+                }
+            }
+
+            if (tick % 4 == 0) {
+                if (Random.nextBoolean()) {
+                    blueTurrets++
+                    events = events + MatchEvent(minute, "$teamName menghancurkan turret!")
+                } else {
+                    redTurrets++
+                    events = events + MatchEvent(minute, "$opponent menghancurkan turret!")
+                }
+            }
+
+            if (tick == 10) {
+                if (Random.nextBoolean()) {
+                    blueLord++
+                    events = events + MatchEvent(minute, "$teamName mengamankan Lord!")
+                } else {
+                    redLord++
+                    events = events + MatchEvent(minute, "$opponent mengamankan Lord!")
+                }
+            }
+
+            if (tick >= 18) {
+                matchRunning = false
+                matchFinished = true
+                events = events + MatchEvent(36, "Pertandingan selesai!")
             }
         }
     }
-
-    var page by remember { mutableIntStateOf(0) }
-    var opponent by remember { mutableStateOf(professionalTeams[0]) }
-
-    var message by remember {
-        mutableStateOf("Selamat datang, Coach!")
-    }
-
-    var matchLog by remember {
-        mutableStateOf(listOf<String>())
-    }
-
-    var draftBlue by remember {
-        mutableStateOf(listOf<String>())
-    }
-
-    var draftRed by remember {
-        mutableStateOf(listOf<String>())
-    }
-
-    var result by remember {
-        mutableStateOf("Belum ada pertandingan.")
-    }
-
-    var mvp by remember { mutableStateOf("-") }
-    var killsBlue by remember { mutableIntStateOf(0) }
-    var killsRed by remember { mutableIntStateOf(0) }
-    var goldBlue by remember { mutableIntStateOf(0) }
-    var goldRed by remember { mutableIntStateOf(0) }
-    var turretsBlue by remember { mutableIntStateOf(0) }
-    var turretsRed by remember { mutableIntStateOf(0) }
-    var lordWinner by remember { mutableStateOf("-") }
-
-    var editingPlayer by remember { mutableIntStateOf(-1) }
-    var editingTeam by remember { mutableStateOf(false) }
-    var matchPlayed by remember { mutableStateOf(false) }
-
-    fun saveCareer() {
-        prefs.edit().apply {
-            putString("team", teamName)
-
-            players.forEachIndexed { index, player ->
-                putString("p$index", player.name)
-                putInt("o$index", player.ovr)
-            }
-
-            apply()
-        }
-    }
-
-    fun updateStanding(name: String, won: Boolean) {
-        val index = standings.indexOfFirst {
-            it.name == name
-        }
-
-        if (index >= 0) {
-            val old = standings[index]
-
-            standings[index] = old.copy(
-                played = old.played + 1,
-                wins = old.wins + if (won) 1 else 0,
-                losses = old.losses + if (won) 0 else 1,
-                points = old.points + if (won) 3 else 0
-            )
-        }
-    }
-
-    fun simulateMatch() {
-        val ownPower = players.sumOf { it.ovr } / 5
-        val enemyPower = Random.nextInt(80, 96)
-
-        val won =
-            ownPower + Random.nextInt(-10, 11) >=
-            enemyPower + Random.nextInt(-10, 11)
-
-        killsBlue = Random.nextInt(10, 27)
-        killsRed = Random.nextInt(8, 26)
-
-        goldBlue = Random.nextInt(38000, 55000)
-        goldRed = Random.nextInt(38000, 55000)
-
-        turretsBlue = Random.nextInt(4, 10)
-        turretsRed = Random.nextInt(2, 9)
-
-        lordWinner = if (Random.nextBoolean()) {
-            teamName
-        } else {
-            opponent
-        }
-
-        result = if (won) {
-            "$teamName MENANG!"
-        } else {
-            "$opponent MENANG!"
-        }
-
-        mvp = players.random().let {
-            "${it.name} (${it.role})"
-        }
-
-        val heroes = listOf(
-            "Tigreal", "Fanny", "Lunox", "Claude",
-            "Mathilda", "Chou", "Ling", "Valentina",
-            "Beatrix", "Minotaur", "Joy", "Arlott",
-            "Pharsa", "Fredrinn", "Edith"
-        ).shuffled()
-
-        draftBlue = heroes.take(5)
-        draftRed = heroes.drop(5).take(5)
-
-        matchLog = listOf(
-            "00:00 - Pertandingan dimulai!",
-            "EARLY GAME - Kedua tim mengamankan lane.",
-            "FIRST BLOOD - Pertarungan pertama terjadi!",
-            "TURTLE - Kedua tim memperebutkan Turtle.",
-            "MID GAME - Team fight besar terjadi.",
-            "LORD - $lordWinner berhasil mengamankan Lord.",
-            "LATE GAME - Kedua tim menyerang base lawan.",
-            "BASE - Pertandingan berakhir.",
-            "HASIL AKHIR - $result"
-        )
-
-        updateStanding(teamName, won)
-        updateStanding(opponent, !won)
-
-        message = "Pertandingan melawan $opponent selesai."
-        matchPlayed = true
-    }
-
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Color(0xFFFFC857),
-            background = Color(0xFF101522),
-            surface = Color(0xFF202B40)
-        )
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(dark)
+            .padding(12.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFF101522))
-                .padding(12.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-
+            Column {
+                Text(
+                    "MLBB ESPORTS MANAGER",
+                    color = blue,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Text(
+                    "OFFLINE CAREER MODE",
+                    color = Color.LightGray,
+                    fontSize = 10.sp
+                )
+            }
             Text(
-                "MLBB ESPORTS MANAGER",
-                color = Color(0xFFFFC857),
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Black
+                "V3",
+                color = goldColor,
+                fontWeight = FontWeight.Bold
             )
+        }
 
-            Text(
-                "OFFLINE MANAGER CAREER V2",
-                color = Color.LightGray,
-                fontSize = 11.sp
-            )
+        Spacer(Modifier.height(12.dp))
 
-            Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("HOME", "TIM", "ROSTER", "LIGA", "MATCH").forEach {
+                Button(
+                    onClick = { page = it },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(3.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (page == it) blue else panel
+                    )
+                ) {
+                    Text(it, fontSize = 10.sp)
+                }
+            }
+        }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                listOf("HOME", "TIM", "LIGA", "MATCH")
-                    .forEachIndexed { index, label ->
+        Spacer(Modifier.height(12.dp))
 
-                        Button(
-                            onClick = { page = index },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(3.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (page == index) {
-                                    Color(0xFFB8860B)
-                                } else {
-                                    Color(0xFF304A70)
-                                }
-                            )
-                        ) {
-                            Text(label, fontSize = 11.sp)
-                        }
-                    }
+        when (page) {
+            "HOME" -> {
+                Text(
+                    "SELAMAT DATANG, MANAGER!",
+                    color = Color.White,
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(10.dp))
+                InfoPanel(panel) {
+                    Text("Klub: $teamName", color = Color.White, fontSize = 18.sp)
+                    Text("Jumlah pemain: ${players.size}", color = Color.LightGray)
+                    Text("Mode: Offline Career", color = Color.LightGray)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Bangun tim, kelola roster, dan bawa klubmu menjadi juara.",
+                    color = Color.LightGray
+                )
+                Spacer(Modifier.height(14.dp))
+                GameButton("KELOLA TIM", blue) { page = "TIM" }
+                GameButton("LIHAT LIGA", panel) { page = "LIGA" }
+                GameButton("MULAI PERTANDINGAN", goldColor) { page = "MATCH" }
             }
 
-            Spacer(Modifier.height(10.dp))
-
-            when (page) {
-
-                0 -> {
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        item {
-                            Text(
-                                "DASHBOARD KARIER",
-                                color = Color.White,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        item {
-                            InfoCard("TIM KAMU", teamName)
-                        }
-
-                        item {
-                            InfoCard(
-                                "KEKUATAN ROSTER",
-                                "${players.sumOf { it.ovr } / 5} OVR"
-                            )
-                        }
-
-                        item {
-                            InfoCard("BERITA TIM", message)
-                        }
-
-                        item {
-                            GameButton("UBAH NAMA TIM") {
-                                editingTeam = true
-                            }
-                        }
-
-                        item {
-                            GameButton("LIHAT PERTANDINGAN") {
-                                page = 3
-                            }
-                        }
-                    }
+            "TIM" -> {
+                Text(
+                    "MANAJEMEN TIM",
+                    color = Color.White,
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(10.dp))
+                var newName by remember(teamName) { mutableStateOf(teamName) }
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it },
+                    label = { Text("Nama klub") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                GameButton("SIMPAN NAMA TIM", blue) {
+                    teamName = newName.ifBlank { "YOUR TEAM" }
                 }
-
-                1 -> {
-                    Column(Modifier.weight(1f)) {
+                Spacer(Modifier.height(8.dp))
+                Text("ROSTER UTAMA", color = goldColor, fontWeight = FontWeight.Bold)
+                players.forEachIndexed { index, player ->
+                    InfoPanel(panel) {
                         Text(
-                            "MANAJEMEN ROSTER",
+                            "${player.role}  •  ${player.name}",
                             color = Color.White,
-                            fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
                         )
-
-                        Text(
-                            teamName,
-                            color = Color(0xFFFFC857)
-                        )
-
-                        LazyColumn(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            itemsIndexed(players) { index, player ->
-                                Card(
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = Color(0xFF202B40)
-                                    )
-                                ) {
-                                    Row(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(
-                                                player.role,
-                                                color = Color(0xFFFFC857),
-                                                fontSize = 12.sp
-                                            )
-
-                                            Text(
-                                                player.name,
-                                                color = Color.White,
-                                                fontWeight = FontWeight.Bold
-                                            )
-
-                                            Text(
-                                                "OVR ${player.ovr}",
-                                                color = Color.LightGray
-                                            )
-                                        }
-
-                                        Button(
-                                            onClick = {
-                                                editingPlayer = index
-                                            }
-                                        ) {
-                                            Text("EDIT")
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        GameButton("SIMPAN ROSTER") {
-                            saveCareer()
-                            message = "Roster berhasil disimpan."
+                        Text("OVR ${player.ovr}", color = goldColor)
+                        GameButton("EDIT PEMAIN", blue) {
+                            page = "ROSTER"
                         }
                     }
                 }
+            }
 
-                2 -> {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "KLASEMEN LIGA",
-                            color = Color.White,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+            "ROSTER" -> {
+                Text(
+                    "DATABASE PEMAIN",
+                    color = Color.White,
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Atur nama, role, dan kekuatan pemain tim sendiri.",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Spacer(Modifier.height(8.dp))
 
-                        Text(
-                            "Menang = 3 poin | Kalah = 0 poin",
-                            color = Color.LightGray,
-                            fontSize = 11.sp
-                        )
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(players.size) { index ->
+                        val player = players[index]
+                        var name by remember(player.name) {
+                            mutableStateOf(player.name)
+                        }
+                        var role by remember(player.role) {
+                            mutableStateOf(player.role)
+                        }
+                        var ovr by remember(player.ovr) {
+                            mutableStateOf(player.ovr.toString())
+                        }
 
-                        LazyColumn(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            val sorted = standings.sortedWith(
-                                compareByDescending<Standing> { it.points }
-                                    .thenByDescending { it.wins }
+                        InfoPanel(panel) {
+                            OutlinedTextField(
+                                value = name,
+                                onValueChange = { name = it },
+                                label = { Text("Nama pemain") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
                             )
-
-                            itemsIndexed(sorted) { index, club ->
-                                Card(
-                                    colors = CardDefaults.cardColors(
-                                        containerColor =
-                                            if (club.name == teamName) {
-                                                Color(0xFF51401C)
-                                            } else {
-                                                Color(0xFF202B40)
-                                            }
-                                    )
-                                ) {
-                                    Row(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            "${index + 1}.",
-                                            color = Color(0xFFFFC857),
-                                            modifier = Modifier.width(28.dp)
-                                        )
-
-                                        Column(Modifier.weight(1f)) {
-                                            Text(
-                                                club.name,
-                                                color = Color.White,
-                                                fontWeight = FontWeight.Bold
-                                            )
-
-                                            Text(
-                                                "${club.played} main | ${club.wins} menang | ${club.losses} kalah",
-                                                color = Color.LightGray,
-                                                fontSize = 11.sp
-                                            )
-                                        }
-
-                                        Text(
-                                            "${club.points} PTS",
-                                            color = Color(0xFFFFC857),
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
+                            OutlinedTextField(
+                                value = role,
+                                onValueChange = { role = it },
+                                label = { Text("Role") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = ovr,
+                                onValueChange = { ovr = it.filter { c -> c.isDigit() }.take(2) },
+                                label = { Text("OVR 1-99") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            GameButton("SIMPAN PEMAIN", blue) {
+                                val updated = players.toMutableList()
+                                updated[index] = Player(
+                                    name.ifBlank { player.name },
+                                    role.ifBlank { player.role },
+                                    (ovr.toIntOrNull() ?: player.ovr).coerceIn(1, 99)
+                                )
+                                players = updated
                             }
                         }
                     }
                 }
+            }
+            
+            "LIGA" -> {
+                Text(
+                    "KLASEMEN LIGA",
+                    color = Color.White,
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(8.dp))
 
-                3 -> {
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                val standings = remember(clubs) {
+                    clubs.mapIndexed { index, club ->
+                        Triple(
+                            club.name,
+                            0,
+                            100 - index * 3
+                        )
+                    }.sortedByDescending { it.third }
+                }
 
-                        item {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    items(standings.size) { index ->
+                        val row = standings[index]
+                        InfoPanel(panel) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    "${index + 1}. ${row.first}",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    "${row.second} PTS",
+                                    color = goldColor
+                                )
+                            }
                             Text(
-                                "MATCH CENTER",
-                                color = Color.White,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-
-                            Spacer(Modifier.height(8.dp))
-
-                            Text(
-                                teamName,
-                                color = Color(0xFFFFC857),
-                                fontWeight = FontWeight.Bold
-                            )
-
-                            Text(
-                                "PILIH LAWAN",
+                                "Data klasemen awal simulasi",
                                 color = Color.LightGray,
                                 fontSize = 11.sp
                             )
                         }
+                    }
+                }
+            }
 
-                        itemsIndexed(professionalTeams) { _, club ->
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = opponent == club,
-                                    onClick = { opponent = club }
-                                )
+            "MATCH" -> {
+                Text(
+                    "MATCH CENTER",
+                    color = Color.White,
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Bold
+                )
 
-                                Text(
-                                    club,
-                                    color = Color.White
-                                )
-                            }
-                        }
+                Spacer(Modifier.height(8.dp))
 
-                        item {
-                            Spacer(Modifier.height(8.dp))
-
-                            GameButton("MULAI SIMULASI PERTANDINGAN") {
-                                simulateMatch()
-                            }
-                        }
-
-                        if (matchPlayed) {
-
-                            item {
-                                Spacer(Modifier.height(10.dp))
-
-                                Text(
-                                    "DRAFT PICK",
-                                    color = Color(0xFFFFC857),
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-
-                                Text(
-                                    "$teamName: ${draftBlue.joinToString()}",
-                                    color = Color.White,
-                                    fontSize = 12.sp
-                                )
-
-                                Text(
-                                    "$opponent: ${draftRed.joinToString()}",
-                                    color = Color.White,
-                                    fontSize = 12.sp
-                                )
-
-                                Spacer(Modifier.height(12.dp))
-
-                                Text(
-                                    "HASIL PERTANDINGAN",
-                                    color = Color(0xFFFFC857),
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-
-                                Text(
-                                    result,
-                                    color = Color.White,
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Black
-                                )
-
-                                Text(
-                                    "$teamName  $killsBlue - $killsRed  $opponent",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold
-                                )
-
-                                Text(
-                                    "Gold: $goldBlue - $goldRed",
-                                    color = Color.LightGray
-                                )
-
-                                Text(
-                                    "Turret: $turretsBlue - $turretsRed",
-                                    color = Color.LightGray
-                                )
-
-                                Text(
-                                    "Lord: $lordWinner",
-                                    color = Color.LightGray
-                                )
-
-                                Text(
-                                    "MVP: $mvp",
-                                    color = Color(0xFFFFC857),
-                                    fontWeight = FontWeight.Bold
-                                )
-
-                                Spacer(Modifier.height(12.dp))
-
-                                Text(
-                                    "JALANNYA PERTANDINGAN",
-                                    color = Color(0xFFFFC857),
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-
-                            itemsIndexed(matchLog) { _, line ->
-                                Card(
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = Color(0xFF202B40)
-                                    )
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        InfoPanel(panel) {
+                            Text("PILIH LAWAN", color = goldColor)
+                            clubs.forEach { club ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            if (!matchRunning && !matchFinished) {
+                                                opponent = club.name
+                                            }
+                                        }
+                                        .padding(vertical = 5.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
+                                    Text(club.name, color = Color.White)
                                     Text(
-                                        line,
-                                        color = Color.White,
-                                        fontSize = 12.sp,
-                                        modifier = Modifier.padding(10.dp)
+                                        if (opponent == club.name) "DIPILIH" else "PILIH",
+                                        color = if (opponent == club.name) goldColor else blue,
+                                        fontSize = 11.sp
                                     )
                                 }
                             }
                         }
                     }
+
+                    item {
+                        InfoPanel(panel) {
+                            Text(
+                                "$teamName  VS  $opponent",
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "SIMULASI PERTANDINGAN • BEST OF 3",
+                                color = Color.LightGray,
+                                fontSize = 10.sp
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("$blueKills", color = blue, fontSize = 26.sp)
+                                    Text("KILL", color = Color.LightGray)
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        "${tick * 2}:00",
+                                        color = goldColor,
+                                        fontSize = 26.sp
+                                    )
+                                    Text("MENIT", color = Color.LightGray)
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("$redKills", color = Color(0xFFFF6464), fontSize = 26.sp)
+                                    Text("KILL", color = Color.LightGray)
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Gold: ${blueGold}  -  ${redGold}",
+                                color = Color.White
+                            )
+                            Text(
+                                "Turret: $blueTurrets  -  $redTurrets",
+                                color = Color.LightGray
+                            )
+                            Text(
+                                "Lord: $blueLord  -  $redLord",
+                                color = Color.LightGray
+                            )
+                        }
+                    }
+
+                    item {
+                        InfoPanel(panel) {
+                            Text(
+                                "ARENA BATTLE VIEW",
+                                color = goldColor,
+                                fontWeight = FontWeight.Bold
+                            )
+                            ArenaView(tick, blueKills, redKills)
+                            Text(
+                                "Visualisasi 2D sederhana dari jalannya pertandingan.",
+                                color = Color.LightGray,
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
+
+                    item {
+                        InfoPanel(panel) {
+                            Text("DRAFT PICK", color = goldColor)
+                            Text(
+                                "Tim sendiri: ${heroes.take(5).joinToString(" • ")}",
+                                color = Color.White
+                            )
+                            Text(
+                                "$opponent: ${heroes.takeLast(5).reversed().joinToString(" • ")}",
+                                color = Color.LightGray
+                            )
+                        }
+                    }
+
+                    item {
+                        InfoPanel(panel) {
+                            Text("KONTROL PERTANDINGAN", color = goldColor)
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                GameButton("1X", if (speed == 1) blue else dark) {
+                                    speed = 1
+                                }
+                                GameButton("2X", if (speed == 2) blue else dark) {
+                                    speed = 2
+                                }
+                                GameButton("4X", if (speed == 4) blue else dark) {
+                                    speed = 4
+                                }
+                            }
+
+                            if (!matchRunning && !matchFinished) {
+                                GameButton("MULAI MATCH", blue) {
+                                    resetMatch()
+                                }
+                            }
+
+                            if (matchRunning) {
+                                GameButton(
+                                    if (matchPaused) "LANJUTKAN" else "JEDA",
+                                    goldColor
+                                ) {
+                                    matchPaused = !matchPaused
+                                }
+                            }
+
+                            if (matchFinished) {
+                                Text(
+                                    if (blueKills >= redKills) "$teamName MENANG!" else "$opponent MENANG!",
+                                    color = goldColor,
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                GameButton("MAIN LAGI", blue) {
+                                    resetMatch()
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        InfoPanel(panel) {
+                            Text("TIMELINE PERTANDINGAN", color = goldColor)
+                            if (events.isEmpty()) {
+                                Text(
+                                    "Belum ada kejadian. Mulai pertandingan!",
+                                    color = Color.LightGray
+                                )
+                            }
+                            events.reversed().forEach { event ->
+                                Text(
+                                    "${event.minute}'  ${event.description}",
+                                    color = Color.White,
+                                    fontSize = 12.sp
+                                )
+                                Spacer(Modifier.height(4.dp))
+                            }
+                        }
+                    }
+
+                    item {
+                        InfoPanel(panel) {
+                            Text("STATISTIK PEMAIN", color = goldColor)
+                            players.forEach { player ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        "${player.role} - ${player.name}",
+                                        color = Color.White
+                                    )
+                                    Text("OVR ${player.ovr}", color = blue)
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "MVP: ${players.maxByOrNull { it.ovr }?.name ?: "-"}",
+                                color = goldColor,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
         }
     }
+}
+@Composable
+fun ArenaView(
+    tick: Int,
+    blueKills: Int,
+    redKills: Int
+) {
+    val blue = Color(0xFF28A9FF)
+    val red = Color(0xFFFF6464)
+    val gold = Color(0xFFFFC857)
 
-    if (editingTeam) {
-        var newName by remember {
-            mutableStateOf(teamName)
-        }
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(180.dp)
+            .background(Color(0xFF101B2B), RoundedCornerShape(12.dp))
+    ) {
+        val w = size.width
+        val h = size.height
 
-        AlertDialog(
-            onDismissRequest = {
-                editingTeam = false
-            },
-            title = {
-                Text("Ubah nama tim")
-            },
-            text = {
-                OutlinedTextField(
-                    value = newName,
-                    onValueChange = { newName = it },
-                    label = { Text("Nama tim") }
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val oldName = teamName
-                        val updatedName = newName.ifBlank { oldName }
-
-                        val index = standings.indexOfFirst {
-                            it.name == oldName
-                        }
-
-                        if (index >= 0) {
-                            standings[index] =
-                                standings[index].copy(name = updatedName)
-                        }
-
-                        teamName = updatedName
-                        saveCareer()
-                        editingTeam = false
-                    }
-                ) {
-                    Text("SIMPAN")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        editingTeam = false
-                    }
-                ) {
-                    Text("BATAL")
-                }
-            }
+        drawLine(
+            Color(0xFF34445B),
+            Offset(0f, h / 2),
+            Offset(w, h / 2),
+            strokeWidth = 3f
         )
+
+        drawLine(
+            Color(0xFF34445B),
+            Offset(w * 0.25f, 0f),
+            Offset(w * 0.25f, h),
+            strokeWidth = 2f
+        )
+
+        drawLine(
+            Color(0xFF34445B),
+            Offset(w * 0.75f, 0f),
+            Offset(w * 0.75f, h),
+            strokeWidth = 2f
+        )
+
+        drawCircle(
+            gold,
+            radius = 17f,
+            center = Offset(w / 2, h / 2)
+        )
+
+        for (i in 0 until 5) {
+            val blueX = w * (0.08f + i * 0.105f) +
+                ((tick + i) % 3) * 5f
+            val blueY = h * (0.22f + (i % 3) * 0.25f)
+
+            val redX = w * (0.92f - i * 0.105f) -
+                ((tick + i) % 3) * 5f
+            val redY = h * (0.22f + ((i + 1) % 3) * 0.25f)
+
+            drawCircle(
+                blue,
+                radius = 9f,
+                center = Offset(blueX, blueY)
+            )
+
+            drawCircle(
+                red,
+                radius = 9f,
+                center = Offset(redX, redY)
+            )
+        }
     }
 
-    if (editingPlayer >= 0) {
-        val index = editingPlayer
+    Spacer(Modifier.height(6.dp))
 
-        var newName by remember(index) {
-            mutableStateOf(players[index].name)
-        }
-
-        var newOvr by remember(index) {
-            mutableStateOf(players[index].ovr.toString())
-        }
-
-        AlertDialog(
-            onDismissRequest = {
-                editingPlayer = -1
-            },
-            title = {
-                Text("Edit ${players[index].role}")
-            },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = newName,
-                        onValueChange = { newName = it },
-                        label = { Text("Nama pemain") }
-                    )
-
-                    OutlinedTextField(
-                        value = newOvr,
-                        onValueChange = {
-                            newOvr = it.filter { c -> c.isDigit() }.take(2)
-                        },
-                        label = { Text("Overall 1-99") },
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Number
-                        )
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val score = (newOvr.toIntOrNull() ?: 50)
-                            .coerceIn(1, 99)
-
-                        players[index] = players[index].copy(
-                            name = newName.ifBlank {
-                                players[index].name
-                            },
-                            ovr = score
-                        )
-
-                        saveCareer()
-                        editingPlayer = -1
-                    }
-                ) {
-                    Text("SIMPAN")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        editingPlayer = -1
-                    }
-                ) {
-                    Text("BATAL")
-                }
-            }
-        )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text("BIRU: $blueKills KILL", color = blue, fontSize = 11.sp)
+        Text("MERAH: $redKills KILL", color = red, fontSize = 11.sp)
     }
 }
 
 @Composable
-fun InfoCard(title: String, value: String) {
-    Card(
+fun InfoPanel(
+    color: Color,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF202B40)
-        )
-    ) {
-        Column(
-            Modifier.padding(12.dp)
-        ) {
-            Text(
-                title,
-                color = Color(0xFFFFC857),
-                fontSize = 11.sp
-            )
-
-            Text(
-                value,
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
+            .background(color, RoundedCornerShape(12.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+        content = content
+    )
 }
 
 @Composable
 fun GameButton(
-    title: String,
+    label: String,
+    color: Color,
     onClick: () -> Unit
 ) {
     Button(
         onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        shape = RoundedCornerShape(9.dp),
+        modifier = Modifier.padding(vertical = 3.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color(0xFF304A70)
+            containerColor = color
+        ),
+        contentPadding = PaddingValues(
+            horizontal = 12.dp,
+            vertical = 8.dp
         )
     ) {
         Text(
-            title,
+            label,
             color = Color.White,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Bold
         )
     }
