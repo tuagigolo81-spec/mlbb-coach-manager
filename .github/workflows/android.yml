@@ -18,8 +18,7 @@ jobs:
       - name: Extract Android project
         run: |
           unzip -o MLBB_Esports_Manager_Android_Project.zip -d project
-          find project -name settings.gradle.kts -exec dirname {} \; > project_dir.txt
-          PROJECT_DIR=$(head -n 1 project_dir.txt)
+          PROJECT_DIR=$(find project -name settings.gradle.kts -printf '%h\n' | head -n 1)
           echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
 
       - name: Set up JDK 17
@@ -32,6 +31,22 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
+
+      - name: Fix Java and Kotlin targets
+        run: |
+          FILE="$PROJECT_DIR/app/build.gradle.kts"
+          cat >> "$FILE" <<'EOF'
+
+          android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          EOF
 
       - name: Build debug APK
         run: |
