@@ -688,7 +688,17 @@ var resultRecorded by remember { mutableStateOf(false) }
                         }
                     }
                 }
-                
+                "TABLE" -> {
+    StandingsScreen(
+        teamName = teamName,
+        ownLogo = selectedLogo,
+        wins = teamWins.toMap(),
+        losses = teamLosses.toMap(),
+        gold = gold,
+        blue = blue,
+        panel = panel
+    )
+                }
                 "MATCH" -> {
                     Column(
                         modifier = Modifier
