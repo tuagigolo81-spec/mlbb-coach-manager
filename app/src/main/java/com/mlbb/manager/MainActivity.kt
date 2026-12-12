@@ -247,10 +247,11 @@ var resultRecorded by remember { mutableStateOf(false) }
         redGold = 1500
         events = emptyList()
 
-        matchStarted = true
-        matchFinished = false
-        matchPaused = false
-        matchRunning = true
+matchStarted = true
+resultRecorded = false
+matchFinished = false
+matchPaused = false
+matchRunning = true
     }
 
     LaunchedEffect(matchRunning, matchPaused, speed) {
@@ -329,12 +330,23 @@ var resultRecorded by remember { mutableStateOf(false) }
             }
 
             if (tick >= 180) {
-                matchRunning = false
-                matchFinished = true
-                events = events + GameEvent(3, "Pertandingan selesai!")
-            }
+    matchRunning = false
+    matchFinished = true
+
+    if (!resultRecorded) {
+        resultRecorded = true
+
+        if (blueKills >= redKills) {
+            teamWins[teamName] = (teamWins[teamName] ?: 0) + 1
+            teamLosses[opponent] = (teamLosses[opponent] ?: 0) + 1
+        } else {
+            teamWins[opponent] = (teamWins[opponent] ?: 0) + 1
+            teamLosses[teamName] = (teamLosses[teamName] ?: 0) + 1
         }
     }
+
+    events = events + GameEvent(3, "Pertandingan selesai!")
+            }
     
     Column(
         modifier = Modifier
