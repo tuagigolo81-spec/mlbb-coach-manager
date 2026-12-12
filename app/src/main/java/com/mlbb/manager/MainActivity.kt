@@ -376,7 +376,7 @@ var resultRecorded by remember { mutableStateOf(false) }
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            listOf("HOME", "TEAM", "OPPONENT", "DRAFT", "MATCH").forEach { tab ->
+            listOf("HOME", "TEAM", "OPPONENT", "DRAFT", "MATCH", "TABLE").forEach { tab ->
                 Button(
                     onClick = { page = tab },
                     modifier = Modifier.width(82.dp),
