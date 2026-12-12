@@ -199,7 +199,21 @@ fun ManagerV5() {
     var selectedPlayerIndex by remember { mutableIntStateOf(-1) }
     var showHeroPicker by remember { mutableStateOf(false) }
     var editedTeamName by remember { mutableStateOf(teamName) }
+var selectedLogo by remember { mutableIntStateOf(0) }
 
+val teamWins = remember {
+    mutableStateMapOf<String, Int>().apply {
+        mplTeams.forEach { put(it.name, 0) }
+    }
+}
+
+val teamLosses = remember {
+    mutableStateMapOf<String, Int>().apply {
+        mplTeams.forEach { put(it.name, 0) }
+    }
+}
+
+var resultRecorded by remember { mutableStateOf(false) }
     fun prepareEnemy() {
         val team = mplTeams.first { it.name == opponent }
         enemyPlayers = roleList.map { role ->
