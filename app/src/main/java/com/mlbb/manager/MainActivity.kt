@@ -150,14 +150,14 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme {
-                ManagerV5()
+                ManagerV6()
             }
         }
     }
 }
 
 @Composable
-fun ManagerV5() {
+fun ManagerV6() {
     val background = Color(0xFF0A0F1E)
     val panel = Color(0xFF172238)
     val blue = Color(0xFF28A9FF)
