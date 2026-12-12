@@ -347,7 +347,8 @@ matchRunning = true
 
     events = events + GameEvent(3, "Pertandingan selesai!")
             }
-    
+            }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
