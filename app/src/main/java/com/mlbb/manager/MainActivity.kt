@@ -482,6 +482,41 @@ var resultRecorded by remember { mutableStateOf(false) }
                             teamName = editedTeamName.ifBlank { "YOUR TEAM" }
                         }
 
+Text(
+    "PILIH LOGO KLUB",
+    color = gold,
+    fontWeight = FontWeight.Bold
+)
+
+Row(
+    modifier = Modifier.horizontalScroll(rememberScrollState()),
+    horizontalArrangement = Arrangement.spacedBy(8.dp)
+) {
+    (0..5).forEach { logo ->
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            TextButton(
+                onClick = { selectedLogo = logo }
+            ) {
+                LogoBadge(
+                    label = "YOU",
+                    variant = logo,
+                    size = 54
+                )
+            }
+
+            Text(
+                if (selectedLogo == logo) "DIPILIH"
+                else "LOGO ${logo + 1}",
+                color = if (selectedLogo == logo) gold
+                else Color.LightGray,
+                fontSize = 9.sp
+            )
+        }
+    }
+}
+
                         myPlayers.forEachIndexed { index, player ->
                             InfoCard(panel) {
                                 Row(
