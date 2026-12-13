@@ -177,44 +177,92 @@ private fun ManagerV8() {
         }
         page = "MATCH"
     }
+    
+LaunchedEffect(matchStarted, matchFinished, matchSpeed) {
+    val opponentPlayers = listOf(
+        Player("Kairi", "Jungler"),
+        Player("Sanz", "Mid Lane"),
+        Player("Kiboy", "Roamer"),
+        Player("Skylar", "Gold Lane"),
+        Player("Lutpi", "EXP Lane")
+    )
 
-    LaunchedEffect(matchStarted, matchFinished, matchSpeed) {
-        while (matchStarted && !matchFinished) {
-            delay(1000L / matchSpeed)
-            matchTime++
+    while (matchStarted && !matchFinished) {
+        delay(1000L / matchSpeed)
+        matchTime++
 
-            if (matchTime % 8 == 0) {
-                val blue = Random.nextBoolean()
-                if (blue) blueKills++ else redKills++
+        if (matchTime % 8 == 0 && matchStats.isNotEmpty()) {
+            val blue = Random.nextBoolean()
 
-                val event = if (blue) {
-                    "Tim $clubName berhasil mendapatkan kill!"
+            if (blue) {
+                blueKills++
+
+                val killerIndex = Random.nextInt(matchStats.size)
+                val killer = matchStats[killerIndex]
+
+                val victim = opponentPlayers.random()
+
+                val assistIndex = if (matchStats.size > 1) {
+                    (matchStats.indices)
+                        .filter { it != killerIndex }
+                        .random()
                 } else {
-                    "Tim $opponent mendapatkan kill!"
+                    -1
+                }
+
+                val updatedStats = matchStats.toMutableList()
+
+                updatedStats[killerIndex] = killer.copy(
+                    kills = killer.kills + 1
+                )
+
+                if (assistIndex >= 0) {
+                    val assister = updatedStats[assistIndex]
+                    updatedStats[assistIndex] = assister.copy(
+                        assists = assister.assists + 1
+                    )
+                }
+
+                matchStats = updatedStats
+
+                val event = if (assistIndex >= 0) {
+                    "${killer.name} (${killer.role}) mendapatkan kill atas ${victim.name} ($opponent)! Assist: ${updatedStats[assistIndex].name}."
+                } else {
+                    "${killer.name} (${killer.role}) mendapatkan kill atas ${victim.name} ($opponent)!"
                 }
 
                 matchLog = (listOf(event) + matchLog).take(12)
 
-                if (matchStats.isNotEmpty()) {
-                    val index = Random.nextInt(matchStats.size)
-                    val old = matchStats[index]
-                    matchStats = matchStats.toMutableList().also {
-                        it[index] = old.copy(
-                            kills = old.kills + if (blue) 1 else 0,
-                            assists = old.assists + if (blue) Random.nextInt(0, 2) else 0,
-                            deaths = old.deaths + if (!blue) 1 else 0
-                        )
-                    }
-                }
-            }
+            } else {
+                redKills++
 
-            if (matchTime >= 120) {
-                matchFinished = true
-                matchStarted = false
-                matchLog = listOf("Pertandingan selesai!") + matchLog
+                val killer = opponentPlayers.random()
+                val victimIndex = Random.nextInt(matchStats.size)
+                val victim = matchStats[victimIndex]
+
+                val updatedStats = matchStats.toMutableList()
+
+                updatedStats[victimIndex] = victim.copy(
+                    deaths = victim.deaths + 1
+                )
+
+                matchStats = updatedStats
+
+                val event =
+                    "${killer.name} (${killer.role} $opponent) berhasil mengeliminasi ${victim.name} (${victim.role})!"
+
+                matchLog = (listOf(event) + matchLog).take(12)
             }
         }
+
+        if (matchTime >= 120) {
+            matchFinished = true
+            matchStarted = false
+            matchLog = (listOf("Pertandingan selesai!") + matchLog).take(12)
+        }
     }
+}
+
 
     LaunchedEffect(page, draftStarted, draftIndex) {
         if (page == "DRAFT" && draftStarted) {
