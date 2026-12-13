@@ -38,7 +38,17 @@ private val Heroes = mapOf(
     "ROAM" to listOf("Tigreal", "Mathilda", "Minotaur", "Chip", "Khufra", "Lolita", "Hylos")
 )
 
-private data class Player(val name: String, val role: String, val ovr: Int, val hero: String = "Belum dipilih")
+private data class Player(
+    val name: String,
+    val role: String,
+    val ovr: Int,
+    val hero: String = "Belum dipilih",
+    val kills: Int = 0,
+    val deaths: Int = 0,
+    val assists: Int = 0,
+    val gold: Int = 0,
+    val damage: Int = 0
+)
 private data class Club(val name: String, val players: List<Player>, val isUser: Boolean = false)
 private data class Fixture(val home: Int, val away: Int)
 private data class Standing(var played: Int = 0, var wins: Int = 0, var losses: Int = 0, var points: Int = 0)
@@ -75,6 +85,7 @@ private fun ManagerV7() {
     var page by remember { mutableStateOf("HOME") }
     var enemy by remember { mutableStateOf(emptyList<Player>()) }
     var tick by remember { mutableIntStateOf(0) }
+    var speed by remember { mutableIntStateOf(1) }
     var running by remember { mutableStateOf(false) }
     var paused by remember { mutableStateOf(false) }
     var finished by remember { mutableStateOf(false) }
@@ -102,6 +113,13 @@ private fun ManagerV7() {
     fun beginMatch() {
         if (roster.any { it.hero == "Belum dipilih" }) return
         prepareEnemy()
+        roster = roster.map {
+    it.copy(kills = 0, deaths = 0, assists = 0, gold = 0, damage = 0)
+}
+
+enemy = enemy.map {
+    it.copy(kills = 0, deaths = 0, assists = 0, gold = 0, damage = 0)
+}
         tick = 0; blueKills = 0; redKills = 0; goldBlue = 1500; goldRed = 1500
         matchEvents = listOf("Draft selesai. Pertandingan dimulai!")
         finished = false; paused = false; running = true; page = "MATCH"
@@ -124,18 +142,95 @@ private fun ManagerV7() {
         matchEvents = matchEvents + if (userWon) "${clubName} memenangkan pertandingan!" else "$opponentName memenangkan pertandingan."
     }
 
-    LaunchedEffect(running, paused) {
-        while (running && !paused && tick < 180) {
-            delay(1000L)
-            tick = (tick + 1).coerceAtMost(180)
-            if (tick % 10 == 0) {
-                goldBlue += Random.nextInt(250, 600); goldRed += Random.nextInt(250, 600)
-                if (Random.nextBoolean()) blueKills++ else redKills++
-                matchEvents = matchEvents + "Menit ${tick / 60}:${(tick % 60).toString().padStart(2,'0')} — team fight terjadi."
+    
+LaunchedEffect(running, paused, speed) {
+    while (running && !paused && tick < 180) {
+        delay(1000L)
+
+        val previousTick = tick
+        tick = (tick + speed).coerceAtMost(180)
+
+        if (tick / 10 > previousTick / 10) {
+            goldBlue += Random.nextInt(250, 600)
+            goldRed += Random.nextInt(250, 600)
+
+            if (roster.isNotEmpty() && enemy.isNotEmpty()) {
+                if (Random.nextBoolean()) {
+                    blueKills++
+
+                    val killerIndex = Random.nextInt(roster.size)
+                    val victimIndex = Random.nextInt(enemy.size)
+
+                    roster = roster.toMutableList().also {
+                        val p = it[killerIndex]
+                        it[killerIndex] = p.copy(
+                            kills = p.kills + 1,
+                            gold = p.gold + 180,
+                            damage = p.damage + Random.nextInt(800, 2200)
+                        )
+                    }
+
+                    enemy = enemy.toMutableList().also {
+                        val p = it[victimIndex]
+                        it[victimIndex] = p.copy(
+                            deaths = p.deaths + 1,
+                            damage = p.damage + Random.nextInt(300, 900)
+                        )
+                    }
+
+                    if (roster.size > 1) {
+                        val assistIndex = (killerIndex + 1) % roster.size
+                        roster = roster.toMutableList().also {
+                            val p = it[assistIndex]
+                            it[assistIndex] = p.copy(assists = p.assists + 1)
+                        }
+                    }
+
+                    matchEvents = matchEvents +
+                        "${roster[killerIndex].name} mendapatkan kill!"
+                } else {
+                    redKills++
+
+                    val killerIndex = Random.nextInt(enemy.size)
+                    val victimIndex = Random.nextInt(roster.size)
+
+                    enemy = enemy.toMutableList().also {
+                        val p = it[killerIndex]
+                        it[killerIndex] = p.copy(
+                            kills = p.kills + 1,
+                            gold = p.gold + 180,
+                            damage = p.damage + Random.nextInt(800, 2200)
+                        )
+                    }
+
+                    roster = roster.toMutableList().also {
+                        val p = it[victimIndex]
+                        it[victimIndex] = p.copy(
+                            deaths = p.deaths + 1,
+                            damage = p.damage + Random.nextInt(300, 900)
+                        )
+                    }
+
+                    if (enemy.size > 1) {
+                        val assistIndex = (killerIndex + 1) % enemy.size
+                        enemy = enemy.toMutableList().also {
+                            val p = it[assistIndex]
+                            it[assistIndex] = p.copy(assists = p.assists + 1)
+                        }
+                    }
+
+                    matchEvents = matchEvents +
+                        "${enemy[killerIndex].name} dari $opponentName mendapatkan kill!"
+                }
             }
-            if (tick >= 180) completeRound()
+        }
+
+        if (tick >= 180) {
+            completeRound()
         }
     }
+}
+
 
     LaunchedEffect(page, draftTurn, roster) {
         if (page == "DRAFT") {
@@ -294,6 +389,22 @@ private fun ManagerV7() {
                     }
                     Spacer(Modifier.height(8.dp))
                     Text("GOLD  $goldBlue  —  $goldRed", color = Gold, fontWeight = FontWeight.Bold)
+                    Row(
+    Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(6.dp)
+) {
+    listOf(1, 2, 4).forEach { multiplier ->
+        Button(
+            onClick = { speed = multiplier },
+            modifier = Modifier.weight(1f),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (speed == multiplier) Blue else Panel2
+            )
+        ) {
+            Text("${multiplier}X", color = Color.White)
+        }
+    }
+                    }
                     Spacer(Modifier.height(10.dp))
                     Canvas(Modifier.fillMaxWidth().height(100.dp).background(Color(0xFF0D1B2B), RoundedCornerShape(8.dp))) {
                         drawLine(Color(0xFF38516B), androidx.compose.ui.geometry.Offset(size.width / 2, 0f), androidx.compose.ui.geometry.Offset(size.width / 2, size.height), 2f)
@@ -302,6 +413,67 @@ private fun ManagerV7() {
                             drawCircle(Red, 8f, androidx.compose.ui.geometry.Offset(size.width * (0.88f - i * 0.08f), size.height * (0.2f + ((i + 1) % 3) * 0.28f)))
                         }
                     }
+                }
+                                // STATISTIK INDIVIDU PEMAIN
+                PanelCard {
+                    Text(
+                        "STATISTIK PEMAIN",
+                        color = Gold,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    val allPlayers = roster + enemy
+
+val mvp = allPlayers.maxByOrNull {
+    it.kills * 3 + it.assists + it.damage / 1000
+}
+
+                    Text("YOUR TEAM", color = Blue, fontWeight = FontWeight.Bold)
+
+                    roster.forEach { player ->
+                        Column {
+                            Text(
+                                "${player.name} • ${player.hero}",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                            Text(
+                                "K/D/A ${player.kills}/${player.deaths}/${player.assists}  |  Gold ${player.gold}  |  DMG ${player.damage}",
+                                color = Muted,
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
+
+                    Divider(color = Color(0xFF2B405A))
+
+                    Text("ENEMY TEAM", color = Red, fontWeight = FontWeight.Bold)
+
+                    enemy.forEach { player ->
+                        Column {
+                            Text(
+                                "${player.name} • ${player.hero}",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                            Text(
+                                "K/D/A ${player.kills}/${player.deaths}/${player.assists}  |  Gold ${player.gold}  |  DMG ${player.damage}",
+                                color = Muted,
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
+
+                    Divider(color = Color(0xFF2B405A))
+
+                    Text(
+                        "MVP: ${mvp?.name ?: "-"}",
+                        color = Gold,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 15.sp
+                    )
                 }
                 PanelCard {
                     Text("KONTROL", color = Gold, fontWeight = FontWeight.Bold)
@@ -312,7 +484,7 @@ private fun ManagerV7() {
                         Text("Hasil ronde ${round + 1} sudah masuk klasemen.", color = Muted, fontSize = 11.sp)
                         PrimaryAction(if (round < 8) "LANJUT KE ROUND BERIKUTNYA" else "LIHAT HASIL MUSIM", Blue) { if (round < 8) round++; finished = false; roster = roster.map { it.copy(hero = "Belum dipilih") }; enemy = emptyList(); page = if (round < 9) "DRAFT" else "LEAGUE" }
                     }
-                    Text("Timer berjalan satu detik nyata per detik game. Tidak ada percepatan 2X/4X.", color = Muted, fontSize = 10.sp)
+                    Text("Kecepatan pertandingan: ${speed}X", color = Muted, fontSize = 10.sp)
                 }
                 PanelCard {
                     Text("TIMELINE", color = Gold, fontWeight = FontWeight.Bold)
