@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ManagerV7() {
     var clubName by remember { mutableStateOf("YOUR TEAM") }
+    val (customLogoKey, setCustomLogoKey) = rememberCustomTeamLogo()
     var roster by remember { mutableStateOf(listOf(Player("Ryu","EXP",85),Player("Kaizen","JUNGLE",88),Player("Nox","MID",86),Player("Arven","GOLD",87),Player("Zeon","ROAM",84))) }
     val clubs = remember(clubName, roster) { listOf(Club(clubName, roster, true)) + ProClubs }
     val schedule = remember { makeSchedule(10) }
@@ -279,6 +280,10 @@ LaunchedEffect(running, paused, speed) {
         when (page) {
             "HOME" -> ScrollPage {
                 Text("WELCOME, MANAGER", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+                CustomTeamLogo(
+    logoKey = customLogoKey,
+    modifier = Modifier.size(100.dp)
+)
                 Text("Bangun tim, jalani satu musim penuh, dan bawa klubmu menjadi juara.", color = Muted, fontSize = 12.sp)
                 PanelCard {
                     Text("YOUR CLUB", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -297,6 +302,19 @@ LaunchedEffect(running, paused, speed) {
             }
             "TEAM" -> ScrollPage {
                 Text("MANAJEMEN TIM", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                PanelCard {
+    Text("LOGO KLUB", color = Gold, fontWeight = FontWeight.Bold)
+
+    CustomTeamLogo(
+        logoKey = customLogoKey,
+        modifier = Modifier.size(112.dp)
+    )
+
+    CustomTeamLogoPicker(
+        selectedKey = customLogoKey,
+        onSelect = setCustomLogoKey
+    )
+                }
                 PanelCard {
                     Text("NAMA KLUB", color = Gold, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = teamNameInput, onValueChange = { teamNameInput = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), label = { Text("Nama tim") })
